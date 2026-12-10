@@ -1,0 +1,17 @@
+use_default_settings: true
+server:
+  secret_key: "overridden-by-SEARXNG_SECRET-env"
+  limiter: false
+  image_proxy: true
+search:
+  formats:
+    - html
+    - json
+# 停用測試時常失敗的引擎（逾時 / CAPTCHA / 拒絕存取），要恢復就刪掉該項
+engines:
+  - name: brave
+    disabled: true
+  - name: duckduckgo
+    disabled: true
+  - name: wikidata
+    disabled: true

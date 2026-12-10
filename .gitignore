@@ -1,0 +1,11 @@
+# SearXNG runtime data (cache; the actual secret comes from SEARXNG_SECRET in .env)
+searxng/data
+
+# Secrets
+.env
+
+# macOS
+.DS_Store
+
+# Local agent/tooling state
+.claude/
