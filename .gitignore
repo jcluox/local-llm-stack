@@ -6,7 +6,3 @@ searxng/data
 
 # macOS
 .DS_Store
-
-# Local agent/tooling state
-.claude/
-.opencode/

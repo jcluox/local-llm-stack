@@ -1,0 +1,44 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    { "action": "edit", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "git status *", "effect": "allow" },
+    { "action": "shell", "resource": "git diff *", "effect": "allow" },
+    { "action": "websearch", "resource": "*", "effect": "ask" }
+  ],
+  "model": "ollama/qwen4-coder:latest",
+  "providers": {
+    "ollama": {
+      "body": {
+        "reasoning_effort": "high",
+        "keep_alive": "3h"
+      },
+      "models": {
+        "qwen4-coder:latest": {
+          "variants": [
+            { "id": "fast", "body": { "reasoning_effort": "low" } },
+            { "id": "balanced", "body": { "reasoning_effort": "medium" } },
+            { "id": "deep",     "body": { "reasoning_effort": "high" } }
+          ]
+        }
+      }
+    }
+  },
+  "mcp": {
+    "servers": {
+      "context7": {
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp"
+      },
+      "playwright": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@playwright/mcp@latest",
+          "--isolated"
+        ]
+      }
+    }
+  }
+}
