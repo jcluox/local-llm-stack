@@ -1,79 +1,104 @@
-## 第一次安裝
+# Local LLM Stack
 
-需要先安裝 Docker（例如 OrbStack 或 Docker Desktop）和 [Ollama](https://ollama.com)，並確認兩者都已啟動。
+English | [繁體中文](README.zh-TW.md)
 
-1. 建立 `.env`：
+A local LLM stack: Docker Compose runs Open WebUI and SearXNG; the chat model and embeddings are served by Ollama on the host.
+
+## First-time installation
+
+You need Docker (e.g. OrbStack or Docker Desktop) and [Ollama](https://ollama.com) installed, with both running.
+
+1. Create `.env`:
 
    ```bash
    cp .env.example .env
    ```
 
-2. 產生一組 secret，把 `.env` 裡 `SEARXNG_SECRET=` 後面的 `change-me` 換掉（說明見下方 [SEARXNG_SECRET](#searxng_secret)）：
+2. Generate a secret and replace the `change-me` after `SEARXNG_SECRET=` in `.env` (details in [SEARXNG_SECRET](#searxng_secret) below):
 
    ```bash
    openssl rand -hex 32
    ```
 
-3. 下載 embedding 模型和聊天模型。聊天模型依電腦記憶體挑選，下例約 18 GB：
+3. Pull the embedding model and a chat model. Pick the chat model based on your machine's memory (see [Choosing a chat model](#choosing-a-chat-model)); the example below is about 35 GB:
 
    ```bash
    ollama pull bge-m3
-   ollama pull qwen3.8:27b-mlx   # Apple Silicon 用
+   ollama pull qwen4:35b-a3b-nvfp4   # Model list: https://ollama.com/models
    ```
 
-4. 啟動服務：
+4. Start the services:
 
    ```bash
    docker compose up -d
    ```
 
-5. 打開 <http://localhost:3000>，建立管理員帳號。畫面還沒出來的話，用 `docker logs -f open-webui` 看啟動進度。
+5. Open <http://localhost:3000> and create an admin account. If the page doesn't come up, follow the startup progress with `docker logs -f open-webui`.
 
-網路搜尋和 embedding 的設定已寫在 `docker-compose.yaml`，全新安裝時會自動帶入，不用到管理員面板設定。裝好後建議問一題需要上網的問題、上傳一份小文件提問，確認兩者都正常。
+The web search and embedding settings are already in `docker-compose.yaml` and are picked up automatically on a fresh install, so no admin panel configuration is needed. After installing, it's worth asking one question that requires web access and uploading a small document to ask about, to confirm both work.
+
+## Choosing a chat model
+
+The download size is the first number to check: it is the memory the weights occupy while the model runs. As a rule of thumb, a Q4-quantized model needs roughly 0.6–0.7 GB per billion parameters, plus 1–3 GB for the context (KV cache). The download size is not the total memory either—add 20–30% for the context and keep room for your OS and other apps.
+
+Picks by memory (download sizes from the Ollama library, checked December 2026—verify on the [model list](https://ollama.com/models) before a large download):
+
+| RAM | Everyday chat | Coding | Notes |
+| --- | --- | --- | --- |
+| 16 GB | `qwen3.5:9b` (~6.6–7.6 GB) | `qwen2.5-coder:14b` (~9 GB, Q4) | `gpt-oss:20b` (~14 GB) is a stretch—close other apps first |
+| 32 GB | `qwen3.8:27b` (~18 GB) or `gemma4:31b` (~19–20 GB) | `qwen3-coder:30b` (~19 GB) | `devstral-small-2` (~15 GB) is also good for code |
+| 64 GB | `qwen4:35b-a3b-nvfp4` (~36 GB) | same (qwen4 is strong at coding/agents) | `deepseek-r1:70b` (~43 GB) for reasoning |
+| 128 GB | `qwen3.5:122b` (~81 GB) | `gpt-oss:120b` (~65 GB) | both need well more memory than their download size |
+
+Notes:
+
+- **MoE speed**: `qwen3-coder:30b` and `qwen4:35b-a3b` are mixture-of-experts (MoE) models—they pay the memory of the total parameters but generate at the speed of the active ones, so they feel like a small model with the judgment of a large one.
+- **Qwen generations move fast**: the library currently has `qwen3`, `3.5`, `3.6`, `3.8`, and `4` side by side. Start with the newest that fits; this table is a starting point, not a verdict.
+- **Download size ≠ memory used**: confusing the two is the number-one reason people download a model and conclude local models are weak.
 
 ## SEARXNG_SECRET
 
-不用跟任何服務申請，這是自己產生的一串隨機字串，SearXNG 用它來做內部簽章。只要夠長、夠隨機、不公開即可。
+You don't need to request it from any service: it's a random string you generate yourself, and SearXNG uses it for internal signing. It just needs to be long enough, random enough, and kept private.
 
-產生方法：
+Generate it with:
 
 ```bash
 openssl rand -hex 32
 ```
 
-把輸出貼到 `.env`（還沒有這個檔案的話，先執行 `cp .env.example .env`）：
+Paste the output into `.env` (if you don't have the file yet, run `cp .env.example .env` first):
 
 ```
-SEARXNG_SECRET=剛剛產生的那串
+SEARXNG_SECRET=<the string you just generated>
 ```
 
-`.env.example` 裡的 `change-me` 只是佔位用。真正的值只放在 `.env`（已被 git 忽略），不要寫進 `.env.example`。
+The `change-me` in `.env.example` is only a placeholder. Keep the real value in `.env` (git-ignored) only; don't write it into `.env.example`.
 
-之後要換一組新的，改完執行以下指令套用：
+To rotate it later, change the value and apply with:
 
 ```bash
 docker compose up -d searxng
 ```
 
-## 不從 Hugging Face 下載 embedding 模型
+## Skip downloading the embedding model from Hugging Face
 
-Open WebUI 預設會在第一次啟動時，從 Hugging Face 下載 embedding 模型 `all-MiniLM-L6-v2`（用於文件問答、知識庫等 RAG 功能），下載完成前網頁打不開。本專案改用主機上的 Ollama 做 embedding，啟動時就不用下載它。
+By default, Open WebUI downloads the embedding model `all-MiniLM-L6-v2` from Hugging Face on first startup (used for document Q&A, knowledge bases, and other RAG features); the web page won't load until the download finishes. This project uses Ollama on the host for embeddings instead, so nothing is downloaded at startup.
 
-### 設定
+### Setup
 
-1. 安裝並啟動 Ollama，下載 embedding 模型（約 1.2 GB）：
+1. Install and start Ollama, and pull the embedding model (about 1.2 GB):
 
    ```bash
    ollama pull bge-m3
    ```
 
-2. 啟動服務：
+2. Start the services:
 
    ```bash
    docker compose up -d
    ```
 
-`docker-compose.yaml` 已經設好以下預設值，要改的話寫在 `.env`：
+`docker-compose.yaml` already sets the following defaults; override them in `.env` if needed:
 
 ```
 RAG_EMBEDDING_ENGINE=ollama
@@ -81,40 +106,40 @@ RAG_EMBEDDING_MODEL=bge-m3
 RAG_OLLAMA_BASE_URL=http://host.docker.internal:11434
 ```
 
-`host.docker.internal` 讓容器連到主機，`11434` 是 Ollama 的預設連接埠。
+`host.docker.internal` lets the container reach the host; `11434` is Ollama's default port.
 
-### 已經啟動過的安裝
+### Installations already started
 
-設定會存進 `open-webui` volume，之後改環境變數可能不會生效。請到管理員面板的「Documents（文件）」，把 embedding 引擎改成 Ollama、模型填 `bge-m3`，然後儲存。換模型後，之前上傳的文件要重新索引。
+Settings are stored in the `open-webui` volume, so changing environment variables later may not take effect. Go to the admin panel's "Documents" section, set the embedding engine to Ollama, enter `bge-m3` as the model, and save. After changing the model, previously uploaded documents must be re-indexed.
 
-## Web Search 加速：略過 embedding
+## Web search speedup: skip embeddings
 
-`docker-compose.yaml` 預設開啟以下兩項，網頁搜尋只拿搜尋摘要，直接交給聊天模型，不經過 embedding 模型：
+`docker-compose.yaml` enables the following two options by default: web search only fetches search snippets and passes them directly to the chat model, without going through the embedding model:
 
 ```
 BYPASS_WEB_SEARCH_WEB_LOADER=true
 BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL=true
 ```
 
-代價是回答的細節較少。如果把 `BYPASS_WEB_SEARCH_WEB_LOADER` 改成 `false` 抓網頁全文，建議 `BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL` 也改回 `false`，否則內容容易超出模型的 context。
+The trade-off is that answers contain fewer details. If you set `BYPASS_WEB_SEARCH_WEB_LOADER` to `false` to fetch full pages, also set `BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL` back to `false`; otherwise the content easily exceeds the model's context.
 
-套用設定：
+Apply the settings:
 
 ```bash
 docker compose up -d
 ```
 
-已經啟動過的安裝，設定存在 `open-webui` volume 裡，改環境變數可能不會生效。請到管理員面板的「Web Search」，打開 **Bypass Embedding and Retrieval** 和 **Bypass Web Loader**，然後儲存。
+For installations already started, the settings live in the `open-webui` volume and changing environment variables may not take effect. Go to the admin panel's "Web Search", turn on **Bypass Embedding and Retrieval** and **Bypass Web Loader**, and save.
 
-## Web Search 加速：停用常失敗的搜尋引擎
+## Web search speedup: disable engines that often fail
 
-SearXNG 會同時詢問多個搜尋引擎。測試時以下引擎常失敗，拖慢搜尋，所以在 `searxng/config/settings.yml` 停用：
+SearXNG queries multiple search engines at once. During testing the following engines often failed and slowed searches down, so they are disabled in `searxng/config/settings.yml`:
 
-| 引擎 | 當時的錯誤 |
-|---|---|
-| `brave` | 逾時 |
-| `duckduckgo` | 被 CAPTCHA 擋 |
-| `wikidata` | 拒絕存取 |
+| Engine       | Error at the time  |
+| ------------ | ------------------ |
+| `brave`      | Timeouts           |
+| `duckduckgo` | Blocked by CAPTCHA |
+| `wikidata`   | Access denied      |
 
 ```yaml
 engines:
@@ -126,70 +151,82 @@ engines:
     disabled: true
 ```
 
-修改後重啟 SearXNG 套用：
+After changing, restart SearXNG to apply:
 
 ```bash
 docker compose restart searxng
 ```
 
-要恢復某個引擎，刪掉對應的項目再重啟。
+To re-enable an engine, delete its entry and restart.
 
-注意：停用後的少量測試中，結果全部來自 `google cse`。如果搜尋突然沒有結果，先把停用的引擎開回來，或啟用其他引擎。
+Note: in a small test after disabling, all results came from `google cse`. If search suddenly returns no results, re-enable the disabled engines or enable other engines first.
 
-## 更新版本
+## Updating versions
 
-映像版本由 `.env` 的 `OPEN_WEBUI_VERSION`（預設 `main`）和 `SEARXNG_VERSION`（預設 `latest`）控制。更新流程：
+Image versions are controlled by `OPEN_WEBUI_VERSION` (default `main`) and `SEARXNG_VERSION` (default `latest`) in `.env`. Update procedure:
 
-1. （建議）先到 [Open WebUI releases](https://github.com/open-webui/open-webui/releases) 和 [SearXNG releases](https://github.com/searxng/searxng/releases) 確認新版本，再更新 `.env` 裡的版本變數。
-2. 拉新映像並重建容器：
+1. (Recommended) First check the new versions at [Open WebUI releases](https://github.com/open-webui/open-webui/releases) and [SearXNG releases](https://github.com/searxng/searxng/releases), then update the version variables in `.env`.
+2. Pull the new images and recreate the containers:
 
    ```bash
    docker compose pull
    docker compose up -d
    ```
 
-3. 確認狀態：`docker compose ps` 兩個服務都應是 `healthy`，再打開 <http://localhost:3000> 檢查是否正常。
+3. Check the status: `docker compose ps` should show both services as `healthy`, then open <http://localhost:3000> to confirm everything works.
 
-出問題時把版本變數改回舊值，再執行一次 `docker compose pull && docker compose up -d` 即可回退。
+If something goes wrong, revert the version variables and run `docker compose pull && docker compose up -d` again to roll back.
 
-## 備份與還原
+## OpenCode chat model (optional)
 
-Open WebUI 的帳號、聊天記錄、知識庫都存在名為 `local-llm_open-webui` 的 volume（實際名稱以 `docker volume ls` 為準）。
+`qwen4-coder.Modelfile` builds `qwen4-coder`, a chat model tuned for coding agents like OpenCode, on top of `qwen4:35b-a3b-nvfp4`: 64K context, the official thinking-mode sampling parameters, and a software-engineering system prompt.
 
-備份（服務執行中也可以做）：
+Build it with:
 
 ```bash
-docker run --rm -v local-llm_open-webui:/data -v "$PWD":/backup alpine \
+ollama create qwen4-coder -f qwen4-coder.Modelfile
+```
+
+Then pick `qwen4-coder` in OpenCode. 64K context is a starting point: if OpenCode triggers compaction often, raise `num_ctx` in the Modelfile (check memory with `ollama ps` first) and rebuild.
+
+## Backup and restore
+
+Open WebUI's accounts, chat history, and knowledge base are stored in a volume named `local-llm-stack_open-webui` (the actual name may differ; check with `docker volume ls`).
+
+Backup (can be done while the services are running):
+
+```bash
+docker run --rm -v local-llm-stack_open-webui:/data -v "$PWD":/backup alpine \
   tar czf /backup/open-webui-backup.tar.gz -C /data .
 ```
 
-還原（先停止服務）：
+Restore (stop the services first):
 
 ```bash
 docker compose down
-docker run --rm -v local-llm_open-webui:/data -v "$PWD":/backup alpine \
+docker run --rm -v local-llm-stack_open-webui:/data -v "$PWD":/backup alpine \
   sh -c 'find /data -mindepth 1 -delete && tar xzf /backup/open-webui-backup.tar.gz -C /data'
 docker compose up -d
 ```
 
-SearXNG 只有搜尋快取，不需要備份。
+SearXNG only holds a search cache; no backup needed.
 
-## 疑難排解
+## Troubleshooting
 
-### 網頁打不開（http://localhost:3000）
+### The web page won't open (http://localhost:3000)
 
-1. `docker compose ps` 確認兩個服務都在執行且狀態是 `healthy`。
-2. `docker logs open-webui` 看啟動日誌；第一次啟動或更新版本後需要較多時間。
-3. 確認 Ollama 有在執行且模型已下載：`ollama list` 應看到 `bge-m3`（以及聊天模型）。
+1. Run `docker compose ps` and confirm both services are running and `healthy`.
+2. Check the startup logs with `docker logs open-webui`; the first start or an update takes longer.
+3. Confirm Ollama is running and the models are downloaded: `ollama list` should show `bge-m3` (and the chat model).
 
-### Web search 沒有結果
+### Web search returns no results
 
-1. 先直接測 SearXNG：打開 <http://localhost:8080/search?q=test>，確認有結果。
-2. 有結果的話，問題在 Open WebUI：到管理員面板的「Web Search」確認引擎選 searxng、query URL 正確。
-3. 停用的搜尋引擎可能讓結果變少（見上方「停用常失敗的搜尋引擎」）；必要時把引擎開回來或啟用其他引擎。
+1. Test SearXNG directly first: open <http://localhost:8080/search?q=test> and confirm there are results.
+2. If there are results, the problem is in Open WebUI: go to the admin panel's "Web Search" and confirm the engine is searxng and the query URL is correct.
+3. Disabled engines may reduce the number of results (see "disable engines that often fail" above); re-enable them or enable other engines if needed.
 
-### 文件問答 / embedding 失敗
+### Document Q&A / embedding failures
 
-1. 確認 Ollama 在執行、`bge-m3` 已下載（`ollama list`）。
-2. 容器是透過 `host.docker.internal:11434` 連到主機的 Ollama；確認 `.env` 的 `RAG_OLLAMA_BASE_URL` 正確。
-3. 已啟動過的安裝，設定存在 volume 裡，改環境變數可能不生效：到管理員面板的「Documents」確認 embedding 引擎是 Ollama、模型是 `bge-m3`（見上方「不從 Hugging Face 下載 embedding 模型」）。
+1. Confirm Ollama is running and `bge-m3` is downloaded (`ollama list`).
+2. The container reaches the host's Ollama via `host.docker.internal:11434`; confirm `RAG_OLLAMA_BASE_URL` in `.env` is correct.
+3. For installations already started, settings live in the volume and changing environment variables may not take effect: go to the admin panel's "Documents" and confirm the embedding engine is Ollama and the model is `bge-m3` (see "skip downloading the embedding model from Hugging Face" above).

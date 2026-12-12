@@ -7,7 +7,7 @@ search:
   formats:
     - html
     - json
-# 停用測試時常失敗的引擎（逾時 / CAPTCHA / 拒絕存取），要恢復就刪掉該項
+# Disable engines that often failed during testing (timeouts / CAPTCHA / access denied); delete an entry to restore it
 engines:
   - name: brave
     disabled: true

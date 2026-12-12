@@ -1,0 +1,23 @@
+# Qwen4-35B-A3B for OpenCode (M3 Max 64GB)
+# Sampling parameters follow the official thinking mode; only override what needs changing
+FROM qwen4:35b-a3b-nvfp4
+
+# OpenCode recommends at least 64K. Thinking consumes a lot of tokens;
+# consider raising it if compaction is triggered often (check memory with `ollama ps` first)
+PARAMETER num_ctx 65536
+
+# Qwen4's recommended sampling settings for thinking mode.
+PARAMETER temperature 1.0
+PARAMETER top_p 0.95
+PARAMETER top_k 20
+PARAMETER min_p 0.0
+PARAMETER presence_penalty 0.0
+PARAMETER repeat_penalty 1.0
+
+SYSTEM """
+You are a software engineering assistant. Follow project instructions and existing conventions.
+For bugs, establish the observed behavior and root cause before editing.
+Make focused changes and preserve existing behavior outside the requested scope.
+When tools are available, run the relevant checks and report what actually ran and passed.
+If a check cannot be run, say so. Reply in the user's language.
+"""

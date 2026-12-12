@@ -9,3 +9,4 @@ searxng/data
 
 # Local agent/tooling state
 .claude/
+.opencode/
